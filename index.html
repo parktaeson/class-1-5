@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta property="og:title" content="1학년 5반 10주년">
+<meta property="og:description" content="반 비밀번호를 넣으면 열려요.">
+<title>1학년 5반 10주년</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#24473a;color:#f6f4ea;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;line-height:1.6;word-break:keep-all}
+main{width:100%;max-width:360px}
+h1{font-size:34px;line-height:1.25;margin:0 0 10px}
+p{margin:0 0 22px}
+label{display:block;font-weight:700;margin-bottom:8px}
+#pw{width:100%;font:inherit;font-size:18px;padding:12px 14px;border:2px solid #f6f4ea;border-radius:8px;background:#fff;color:#1c1c1c}
+.keep{display:flex;gap:8px;align-items:center;font-weight:400;margin:14px 0 18px}
+.keep input{width:20px;height:20px;margin:0}
+button{width:100%;font:inherit;font-size:17px;font-weight:700;padding:13px;border:0;border-radius:8px;background:#ffd95a;color:#1c1c1c;cursor:pointer}
+button:disabled{opacity:.65}
+:focus-visible{outline:3px solid #ffd95a;outline-offset:3px}
+#msg{min-height:1.6em;margin:14px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>1학년 5반<br>10주년</h1>
+  <p>우리 반만 볼 수 있게 잠가 뒀어.</p>
+  <form id="f">
+    <label for="pw">반 비밀번호</label>
+    <input id="pw" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <label class="keep"><input id="keep" type="checkbox" checked>이 기기에서 기억하기</label>
+    <button id="go">들어가기</button>
+    <p id="msg" role="status"></p>
+  </form>
+</main>
+<script>
+(()=>{
+const SALT='0c01f005901f8293bc868458964c1d81',ITER=1000000,SLOT='class-1-5:'+SALT;
+const $=id=>document.getElementById(id),enc=new TextEncoder(),S=self.crypto&&crypto.subtle;
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''),unhex=s=>Uint8Array.from(s.match(/../g),x=>parseInt(x,16));
+const store={get(){try{return localStorage.getItem(SLOT)}catch{return null}},set(v){try{localStorage.setItem(SLOT,v)}catch{}},del(){try{localStorage.removeItem(SLOT)}catch{}}};
+async function makeMaster(pw){
+  const k=await S.importKey('raw',enc.encode(pw.normalize('NFKC').toLowerCase().replace(/[\s-]/g,'')),'PBKDF2',false,['deriveBits']);
+  return new Uint8Array(await S.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:unhex(SALT),iterations:ITER},k,256));
+}
+async function makeVault(master){
+  const m=await S.importKey('raw',master,'HKDF',false,['deriveKey']),how=i=>({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(),info:enc.encode(i)});
+  const kE=await S.deriveKey(how('enc'),m,{name:'AES-GCM',length:256},false,['decrypt']);
+  const kN=await S.deriveKey(how('name'),m,{name:'HMAC',hash:'SHA-256',length:256},false,['sign']);
+  const urls=new Map();
+  const bytes=async p=>{
+    const n=hex(await S.sign('HMAC',kN,enc.encode(p))).slice(0,32),r=await fetch('d/'+n+'.bin');
+    if(!r.ok)throw Object.assign(Error('missing'),{status:r.status});
+    const b=new Uint8Array(await r.arrayBuffer());
+    return S.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData:enc.encode(p)},kE,b.subarray(12));
+  };
+  const text=async p=>new TextDecoder().decode(await bytes(p)),blob=async p=>new Blob([await bytes(p)],{type:'image/jpeg'});
+  const url=p=>{if(!urls.has(p))urls.set(p,blob(p).then(b=>URL.createObjectURL(b)).catch(e=>{urls.delete(p);throw e}));return urls.get(p)};
+  return {text,blob,url,json:async p=>JSON.parse(await text(p))};
+}
+async function enter(master,keep){
+  const v=await makeVault(master),html=await v.text('index.html');
+  if(keep)store.set(hex(master));
+  window.vault=v;document.open();document.write(html);document.close();
+}
+const say=t=>{$('msg').textContent=t},busy=b=>{$('go').disabled=b};
+const why=e=>e&&e.status===404?'비밀번호가 맞지 않아. 다시 확인해 줘.':'불러오지 못했어. 인터넷 연결을 확인하고 다시 눌러 줘.';
+if(!S){say('이 브라우저에서는 열 수 없어. 크롬이나 사파리로 열어 줘.');busy(true);return}
+$('f').onsubmit=async e=>{
+  e.preventDefault();busy(true);say('여는 중…');
+  try{await enter(await makeMaster($('pw').value),$('keep').checked)}catch(x){busy(false);say(why(x))}
+};
+const old=store.get();
+if(old&&/^[0-9a-f]{64}$/.test(old)){busy(true);say('여는 중…');enter(unhex(old),false).catch(x=>{busy(false);if(x&&x.status===404){store.del();say('비밀번호가 바뀌었어. 다시 넣어 줘.')}else say(why(x))})}
+})();
+</script>
+</body>
+</html>
