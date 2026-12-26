@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta property="og:title" content="1학년 5반 10주년">
-<meta property="og:description" content="반 비밀번호를 넣으면 열려요.">
+<meta property="og:description" content="질문에 답하면 열려요.">
 <title>1학년 5반 10주년</title>
 <style>
 *{box-sizing:border-box}
@@ -28,8 +28,8 @@ button:disabled{opacity:.65}
   <h1>1학년 5반<br>10주년</h1>
   <p>우리 반만 볼 수 있게 잠가 뒀어.</p>
   <form id="f">
-    <label for="pw">반 비밀번호</label>
-    <input id="pw" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <label for="pw">담임선생님 이름은?</label>
+    <input id="pw" type="text" autocomplete="off" enterkeyhint="go" autocapitalize="none" autocorrect="off" spellcheck="false" required>
     <label class="keep"><input id="keep" type="checkbox" checked>이 기기에서 기억하기</label>
     <button id="go">들어가기</button>
     <p id="msg" role="status"></p>
@@ -42,7 +42,7 @@ const $=id=>document.getElementById(id),enc=new TextEncoder(),S=self.crypto&&cry
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''),unhex=s=>Uint8Array.from(s.match(/../g),x=>parseInt(x,16));
 const store={get(){try{return localStorage.getItem(SLOT)}catch{return null}},set(v){try{localStorage.setItem(SLOT,v)}catch{}},del(){try{localStorage.removeItem(SLOT)}catch{}}};
 async function makeMaster(pw){
-  const k=await S.importKey('raw',enc.encode(pw.normalize('NFKC').toLowerCase().replace(/[\s-]/g,'')),'PBKDF2',false,['deriveBits']);
+  const k=await S.importKey('raw',enc.encode(pw.normalize('NFKC').toLowerCase().replace(/[\s-]/g,'').replace(/(담임)?(선생님|쌤|샘)$/,'')),'PBKDF2',false,['deriveBits']);
   return new Uint8Array(await S.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:unhex(SALT),iterations:ITER},k,256));
 }
 async function makeVault(master){
@@ -66,14 +66,14 @@ async function enter(master,keep){
   window.vault=v;document.open();document.write(html);document.close();
 }
 const say=t=>{$('msg').textContent=t},busy=b=>{$('go').disabled=b};
-const why=e=>e&&e.status===404?'비밀번호가 맞지 않아. 다시 확인해 줘.':'불러오지 못했어. 인터넷 연결을 확인하고 다시 눌러 줘.';
+const why=e=>e&&e.status===404?'답이 맞지 않아. 성까지 붙여서 다시 적어 줘.':'불러오지 못했어. 인터넷 연결을 확인하고 다시 눌러 줘.';
 if(!S){say('이 브라우저에서는 열 수 없어. 크롬이나 사파리로 열어 줘.');busy(true);return}
 $('f').onsubmit=async e=>{
   e.preventDefault();busy(true);say('여는 중…');
   try{await enter(await makeMaster($('pw').value),$('keep').checked)}catch(x){busy(false);say(why(x))}
 };
 const old=store.get();
-if(old&&/^[0-9a-f]{64}$/.test(old)){busy(true);say('여는 중…');enter(unhex(old),false).catch(x=>{busy(false);if(x&&x.status===404){store.del();say('비밀번호가 바뀌었어. 다시 넣어 줘.')}else say(why(x))})}
+if(old&&/^[0-9a-f]{64}$/.test(old)){busy(true);say('여는 중…');enter(unhex(old),false).catch(x=>{busy(false);if(x&&x.status===404){store.del();say('들어오는 질문이 바뀌었어. 답을 적어 줘.')}else say(why(x))})}
 })();
 </script>
 </body>
